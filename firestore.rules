@@ -19,7 +19,7 @@ service cloud.firestore {
 
     // Schools collection
     match /schools/{schoolId} {
-      allow read: if request.auth != null;
+      allow read: if true;
       allow write: if isSuperAdmin();
     }
 

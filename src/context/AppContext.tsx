@@ -454,22 +454,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (fbUser) {
         try {
           // Fetch user profile from Firestore
-          const rawEmail = fbUser.email || "";
-          const normalizedEmail = rawEmail.toLowerCase();
-
-          const emailCandidates = Array.from(
-            new Set([rawEmail, normalizedEmail].filter(Boolean))
-          );
-
-          const userQ =
-            emailCandidates.length > 1
-              ? query(collection(db, "users"), where("email", "in", emailCandidates))
-              : query(collection(db, "users"), where("email", "==", rawEmail));
-
-          const userDoc = await getDocs(userQ);
+          const userDocRef = doc(db, "users", fbUser.uid);
+          const userDocSnap = await getDoc(userDocRef);
           
-          if (!userDoc.empty) {
-            const userData = { id: userDoc.docs[0].id, ...userDoc.docs[0].data() } as UserProfile;
+          if (userDocSnap.exists()) {
+            const userData = { id: userDocSnap.id, ...userDocSnap.data() } as UserProfile;
             console.log("User Data Loaded:", userData.role, "School:", userData.schoolId);
             console.log("Full user data:", userData);
             setUser(userData);
