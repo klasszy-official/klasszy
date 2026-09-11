@@ -244,7 +244,7 @@ export default function TeacherClassesScreen() {
       return false;
     }
     if (!notifForm.message.trim() && !voiceAtt && !notifPdf) {
-      showAlert("Missing Info", "Message, voice, or PDF is required.", "error");
+      showAlert("Missing Info", "Message, voice, or file is required.", "error");
       return false;
     }
     if (notifPdf && !isCloudinaryConfigured()) {
@@ -255,7 +255,7 @@ export default function TeacherClassesScreen() {
     setAttachUploading(true);
     try {
       let attachmentUrl: string | undefined;
-      let attachmentType: "audio" | "pdf" | undefined;
+      let attachmentType: "audio" | "pdf" | "image" | undefined;
       let audioDurationSec: number | undefined;
       if (voiceAtt) {
         attachmentUrl = voiceAtt.attachmentUrl;
@@ -264,10 +264,10 @@ export default function TeacherClassesScreen() {
       } else if (notifPdf) {
         const up = await uploadToCloudinary(notifPdf);
         attachmentUrl = up.secureUrl;
-        attachmentType = "pdf";
+        attachmentType = imageOrPdfTypeFromFile(notifPdf);
       }
 
-      const message = notifForm.message.trim() || (voiceAtt ? "[Voice message]" : "[PDF attachment]");
+      const message = notifForm.message.trim() || (voiceAtt ? "[Voice message]" : "[File attachment]");
       for (const student of classStudents) {
         await sendNotification({
           title: notifForm.title.trim(),
@@ -307,7 +307,7 @@ export default function TeacherClassesScreen() {
       return false;
     }
     if (!feeForm.description.trim() && !voiceAtt && !feePdf) {
-      showAlert("Missing Info", "Description, voice, or PDF is required.", "error");
+      showAlert("Missing Info", "Description, voice, or file is required.", "error");
       return false;
     }
     const targets =
@@ -332,7 +332,7 @@ export default function TeacherClassesScreen() {
     setAttachUploading(true);
     try {
       let attachmentUrl: string | undefined;
-      let attachmentType: "audio" | "pdf" | undefined;
+      let attachmentType: "audio" | "pdf" | "image" | undefined;
       let audioDurationSec: number | undefined;
       if (voiceAtt) {
         attachmentUrl = voiceAtt.attachmentUrl;
@@ -341,10 +341,10 @@ export default function TeacherClassesScreen() {
       } else if (feePdf) {
         const up = await uploadToCloudinary(feePdf);
         attachmentUrl = up.secureUrl;
-        attachmentType = "pdf";
+        attachmentType = imageOrPdfTypeFromFile(feePdf);
       }
 
-      const message = feeForm.description.trim() || (voiceAtt ? "[Voice message]" : "[PDF attachment]");
+      const message = feeForm.description.trim() || (voiceAtt ? "[Voice message]" : "[File attachment]");
       for (const studentId of targets) {
         const notificationData: Parameters<typeof sendNotification>[0] = {
           title: feeForm.title.trim(),

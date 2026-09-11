@@ -122,7 +122,7 @@ export default function AdminAnnouncementsScreen() {
       return false;
     }
     if (!nData.message.trim() && !voiceAtt && !notifPdf) {
-      showAlert("Missing Info", "Message, voice, or PDF is required.", "error");
+      showAlert("Missing Info", "Message, voice, or file is required.", "error");
       return false;
     }
     if (notifPdf && !isCloudinaryConfigured()) {
@@ -142,12 +142,12 @@ export default function AdminAnnouncementsScreen() {
       } else if (notifPdf) {
         const up = await uploadToCloudinary(notifPdf);
         attachmentUrl = up.secureUrl;
-        attachmentType = "pdf";
+        attachmentType = attachmentTypeFromFile(notifPdf);
       }
 
       await sendNotification({
         ...nData,
-        message: nData.message.trim() || (voiceAtt ? "[Voice message]" : "[PDF attachment]"),
+        message: nData.message.trim() || (voiceAtt ? "[Voice message]" : "[File attachment]"),
         attachmentUrl,
         attachmentType,
         audioDurationSec,

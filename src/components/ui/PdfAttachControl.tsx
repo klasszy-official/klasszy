@@ -30,7 +30,7 @@ export default function PdfAttachControl({
           <button
             type="button"
             onClick={() => onChange(null)}
-            aria-label="Remove PDF"
+            aria-label="Remove file"
             className="flex h-6 w-6 items-center justify-center rounded-full text-rose-400 hover:bg-rose-100 hover:text-rose-700"
           >
             <X className="h-3.5 w-3.5" />
@@ -43,12 +43,12 @@ export default function PdfAttachControl({
             ? "cursor-not-allowed bg-gray-200 text-gray-400"
             : "bg-rose-50 text-rose-600 hover:bg-rose-100 active:scale-95"
         }`}
-        title={blockedByVoice ? "Remove voice to attach a PDF" : "Attach PDF"}
+        title={blockedByVoice ? "Remove voice to attach a file" : "Attach File"}
       >
         <Paperclip className="h-5 w-5" />
         <input
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,image/*"
           className="hidden"
           disabled={disabled || blockedByVoice}
           onChange={(e) => {

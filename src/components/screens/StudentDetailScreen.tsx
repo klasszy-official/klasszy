@@ -147,7 +147,7 @@ export default function StudentDetailScreen() {
   const publishRemark = async (voice?: PendingVoiceAttachment | null) => {
     const voiceAtt = voice ?? pendingRemarkVoice;
     if (!remarkMessage.trim() && !voiceAtt && !remarkPdf) {
-      showAlert("Error", "Please enter a message, voice, or PDF", "error");
+      showAlert("Error", "Please enter a message, voice, or file", "error");
       return false;
     }
     if (remarkPdf && !isCloudinaryConfigured()) {
@@ -162,7 +162,8 @@ export default function StudentDetailScreen() {
         attachment = voiceAtt;
       } else if (remarkPdf) {
         const up = await uploadToCloudinary(remarkPdf);
-        attachment = { attachmentUrl: up.secureUrl, attachmentType: "pdf" };
+        const attachmentType = remarkPdf.type.startsWith("image/") ? "image" : "pdf";
+        attachment = { attachmentUrl: up.secureUrl, attachmentType };
       }
 
       await sendRemark(selectedStudent!.id, remarkMessage, remarkType, attachment);

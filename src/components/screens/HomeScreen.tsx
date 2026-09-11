@@ -156,17 +156,28 @@ export default function HomeScreen() {
   return (
     <div className="pb-36 px-5 pt-6 animate-fade-slide-up">
       {/* Greeting */}
-      <div className="mb-8">
-        <p className="text-sm text-gray-400 font-medium">{dateStr}</p>
-        <h2 className="text-2xl font-black text-gray-900 leading-tight mt-1">
-          Hello, {firstName}!
-        </h2>
-        <p className="text-sm text-gray-400 font-medium mt-0.5">
-          {currentStudent ? `Viewing: ${currentStudent.name}` : "What would you like to check?"}
-        </p>
-        {classLabel && (
-          <div className="mt-3 inline-flex items-center rounded-2xl bg-indigo-50 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-indigo-700 ring-1 ring-indigo-100">
-            {classLabel}
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <p className="text-sm text-gray-400 font-medium">{dateStr}</p>
+          <h2 className="text-2xl font-black text-gray-900 leading-tight mt-1">
+            Hello, {firstName}!
+          </h2>
+          <p className="text-sm text-gray-400 font-medium mt-0.5">
+            {currentStudent ? `Viewing: ${currentStudent.name}` : "What would you like to check?"}
+          </p>
+          {classLabel && (
+            <div className="mt-3 inline-flex items-center rounded-2xl bg-indigo-50 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-indigo-700 ring-1 ring-indigo-100">
+              {classLabel}
+            </div>
+          )}
+        </div>
+        {currentStudent && (
+          <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-indigo-100 shadow-sm shrink-0">
+            <img 
+              src={currentStudent.photoUrl || "/images/default-profile.svg"} 
+              alt={currentStudent.name} 
+              className="w-full h-full object-cover"
+            />
           </div>
         )}
       </div>
