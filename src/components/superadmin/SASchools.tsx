@@ -304,12 +304,19 @@ export default function SASchools({ onViewSchool, showCreateModal }: Props) {
                   className={inputCls}
                 />
               </Field>
-              <Field label="School Code" required hint="Unique 3–10 char code used for login">
+              <Field label="School Code" required hint="Unique 3–10 letters/numbers used for login (no spaces)">
                 <input
                   required
                   maxLength={10}
+                  pattern="[A-Za-z0-9]+"
+                  title="Letters and numbers only"
                   value={createForm.code}
-                  onChange={(e) => setCreateForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({
+                      ...f,
+                      code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""),
+                    }))
+                  }
                   placeholder="e.g. SCH001"
                   className={`${inputCls} font-mono`}
                 />

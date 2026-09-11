@@ -64,19 +64,23 @@ export default function ManageUsersScreen() {
   };
 
   const handleAddStudent = async () => {
-    if (!sData.name || !sData.classId || !sData.gender) {
-      showAlert("Missing Info", "Name, class, and gender are required.", "error");
+    if (!sData.name || !sData.classId || !sData.gender || !sData.username.trim()) {
+      showAlert("Missing Info", "Name, class, gender, and username are required.", "error");
       return;
     }
-    await addStudent({
-      name: sData.name,
-      classId: sData.classId,
-      username: sData.username,
-      gender: sData.gender,
-      password: sData.password,
-    });
-    setSData({ name: "", classId: "", username: "", password: "", gender: "" });
-    setShowAddStudent(false);
+    try {
+      await addStudent({
+        name: sData.name,
+        classId: sData.classId,
+        username: sData.username.trim(),
+        gender: sData.gender,
+        password: sData.password,
+      });
+      setSData({ name: "", classId: "", username: "", password: "", gender: "" });
+      setShowAddStudent(false);
+    } catch {
+      // Error alert is shown by addStudent
+    }
   };
 
   const handleAddTeacher = async () => {
@@ -238,7 +242,7 @@ export default function ManageUsersScreen() {
               }))}
               searchable
             />
-            <Field placeholder="Username (for student login)" value={sData.username} onChange={v => setSData(p => ({ ...p, username: v }))} />
+            <Field placeholder="Username * (letters/numbers, e.g. john01)" value={sData.username} onChange={v => setSData(p => ({ ...p, username: v }))} />
             <Field placeholder="Password (optional)" type="password" value={sData.password} onChange={v => setSData(p => ({ ...p, password: v }))} />
           </div>
           <SubmitButton label="Add Student" onClick={handleAddStudent} />

@@ -1,11 +1,14 @@
 "use client";
 
 import React from "react";
-import { Bell, ArrowLeft, X } from "lucide-react";
+import { Bell, Mic, FileText, X } from "lucide-react";
 import { useApp, NotificationItem } from "@/context/AppContext";
+import VoiceMessagePlayer from "@/components/ui/VoiceMessagePlayer";
+import FileAttachmentPreview from "@/components/ui/FileAttachmentPreview";
+import { formatAudioDuration } from "@/lib/cloudinary";
 
 export default function NotificationsScreen() {
-  const { user, students, notifications, setActiveTab } = useApp();
+  const { user, students, notifications } = useApp();
   const [selectedNotification, setSelectedNotification] = React.useState<NotificationItem | null>(null);
   const [showDetail, setShowDetail] = React.useState(false);
 
@@ -72,6 +75,21 @@ export default function NotificationsScreen() {
                       </span>
                     </div>
                     <p className="text-xs text-gray-500 font-medium mt-1 line-clamp-2">{n.message}</p>
+                    {n.attachmentType === "audio" && n.attachmentUrl && (
+                      <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                        <Mic className="h-3 w-3" />
+                        Voice
+                        {n.audioDurationSec != null
+                          ? ` · ${formatAudioDuration(n.audioDurationSec)}`
+                          : ""}
+                      </span>
+                    )}
+                    {n.attachmentType === "pdf" && n.attachmentUrl && (
+                      <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-rose-500">
+                        <FileText className="h-3 w-3" />
+                        PDF
+                      </span>
+                    )}
                     <p className="text-[10px] text-gray-400 font-medium mt-2">
                       by {n.createdByName} ({n.createdByRole})
                     </p>
@@ -102,6 +120,24 @@ export default function NotificationsScreen() {
 
             <p className="text-sm font-black text-gray-900">{selectedNotification.title}</p>
             <p className="text-sm text-gray-600 font-medium mt-3 leading-relaxed">{selectedNotification.message}</p>
+
+            {selectedNotification.attachmentType === "audio" && selectedNotification.attachmentUrl && (
+              <div className="mt-4">
+                <VoiceMessagePlayer
+                  url={selectedNotification.attachmentUrl}
+                  durationSec={selectedNotification.audioDurationSec}
+                />
+              </div>
+            )}
+            {selectedNotification.attachmentType === "pdf" && selectedNotification.attachmentUrl && (
+              <div className="mt-4">
+                <FileAttachmentPreview
+                  url={selectedNotification.attachmentUrl}
+                  type="pdf"
+                  title={selectedNotification.title}
+                />
+              </div>
+            )}
 
             <div className="mt-5 bg-gray-50 rounded-[24px] p-4">
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Sent By</p>

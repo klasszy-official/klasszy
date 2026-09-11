@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Calendar, FileText, Bell, MessageSquare, Send, BellRing, CalendarClock, CalendarCheck, Wallet } from "lucide-react";
+import { Calendar, FileText, Bell, MessageSquare, Send, BellRing, CalendarClock, CalendarCheck, Wallet, Mic } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { isNavItemEnabled } from "@/lib/feature-registry";
 import { computeStudentAttendanceStats } from "@/lib/attendance-utils";
@@ -238,7 +238,11 @@ export default function HomeScreen() {
                 className="bg-white rounded-[20px] p-4 border border-gray-100 shadow-sm flex items-start gap-3"
               >
                 <div className="w-8 h-8 bg-indigo-50 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
-                  <Bell className="w-4 h-4 text-indigo-500" />
+                  {n.attachmentType === "audio" ? (
+                    <Mic className="w-4 h-4 text-indigo-500" />
+                  ) : (
+                    <Bell className="w-4 h-4 text-indigo-500" />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-black text-gray-900 truncate">{n.title}</p>

@@ -3,16 +3,25 @@
 import React from "react";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { ExternalLink, FileText, Image as ImageIcon, Download } from "lucide-react";
+import { ExternalLink, FileText, Image as ImageIcon, Download, Mic } from "lucide-react";
+import type { AttachmentType } from "@/lib/cloudinary";
+import VoiceMessagePlayer from "@/components/ui/VoiceMessagePlayer";
 
 type Props = {
   url: string;
-  type: "image" | "pdf";
+  type: AttachmentType;
   title?: string;
   className?: string;
+  audioDurationSec?: number;
 };
 
-export default function FileAttachmentPreview({ url, type, title, className = "" }: Props) {
+export default function FileAttachmentPreview({
+  url,
+  type,
+  title,
+  className = "",
+  audioDurationSec,
+}: Props) {
   const withCloudinaryAttachmentFlag = (u: string) => {
     // Cloudinary supports forcing download via the fl_attachment flag in the delivery URL.
     // We inject it right after `/upload/`.
@@ -62,6 +71,16 @@ export default function FileAttachmentPreview({ url, type, title, className = ""
     document.body.removeChild(a);
     window.URL.revokeObjectURL(blobUrl);
   };
+
+  if (type === "audio") {
+    return (
+      <VoiceMessagePlayer
+        url={url}
+        durationSec={audioDurationSec}
+        className={className}
+      />
+    );
+  }
 
   if (type === "pdf") {
     const filenameBase = (title || "document").replace(/[^a-zA-Z0-9_-]+/g, "_");
@@ -114,11 +133,17 @@ export default function FileAttachmentPreview({ url, type, title, className = ""
   );
 }
 
-export function AttachmentBadge({ type }: { type: "image" | "pdf" }) {
+export function AttachmentBadge({ type }: { type: AttachmentType }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-gray-600">
-      {type === "pdf" ? <FileText className="h-3 w-3" /> : <ImageIcon className="h-3 w-3" />}
-      {type === "pdf" ? "PDF" : "Image"}
+      {type === "pdf" ? (
+        <FileText className="h-3 w-3" />
+      ) : type === "audio" ? (
+        <Mic className="h-3 w-3" />
+      ) : (
+        <ImageIcon className="h-3 w-3" />
+      )}
+      {type === "pdf" ? "PDF" : type === "audio" ? "Voice" : "Image"}
     </span>
   );
 }

@@ -9,6 +9,10 @@ import {
   isCloudinaryConfigured,
   uploadToCloudinary,
 } from "@/lib/cloudinary";
+import VoiceRecorderControl, {
+  type PendingVoiceAttachment,
+} from "@/components/ui/VoiceRecorderControl";
+import type { AttachmentType } from "@/context/AppContext";
 
 type AudienceFilter = "teachers" | "parents" | "both";
 
@@ -24,6 +28,7 @@ export default function CircularsScreen() {
   });
   const [circFile, setCircFile] = useState<File | null>(null);
   const [circUploading, setCircUploading] = useState(false);
+  const [pendingVoice, setPendingVoice] = useState<PendingVoiceAttachment | null>(null);
 
   const canPostCircular = userRole === "teacher" || userRole === "admin";
   const portalTarget = useMemo(
@@ -32,31 +37,42 @@ export default function CircularsScreen() {
   );
 
   const filteredCirculars = circulars.filter(c => {
-    // Role based visibility
+    // Role based visibility — parents never see staff-only circulars
     if (userRole === "teacher" && c.targetAudience === "parents") return false;
     if (userRole === "parent" && c.targetAudience === "teachers") return false;
-    
+
     // Search
     const body = (c.description || c.content || "").toLowerCase();
     const matchesSearch =
       c.title.toLowerCase().includes(search.toLowerCase()) ||
       body.includes(search.toLowerCase());
-    
-    // Category filter
+
+    // Category filter (staff/admin only — parents have no audience chips)
+    if (userRole === "parent") return matchesSearch;
     const matchesFilter = filter === "all" || c.targetAudience === filter || c.targetAudience === "both";
-    
+
     return matchesSearch && matchesFilter;
   });
+
+  const audienceFilters =
+    userRole === "parent"
+      ? ([] as const)
+      : (["all", "teachers", "parents"] as const);
 
   const handleViewCircular = (c: any) => {
     setSelectedCircular(c);
     setActiveTab("view_circular");
   };
 
-  const handleSendCircular = async () => {
-    if (!circData.title?.trim() || !circData.description?.trim()) {
-      showAlert("Missing Info", "Title and description are required.", "error");
-      return;
+  const publishCircular = async (voice?: PendingVoiceAttachment | null) => {
+    const voiceAtt = voice ?? pendingVoice;
+    if (!circData.title?.trim()) {
+      showAlert("Missing Info", "Title is required.", "error");
+      return false;
+    }
+    if (!circData.description?.trim() && !voiceAtt) {
+      showAlert("Missing Info", "Description or a voice message is required.", "error");
+      return false;
     }
     if (circFile && !isCloudinaryConfigured()) {
       showAlert(
@@ -64,18 +80,23 @@ export default function CircularsScreen() {
         "Add Cloudinary environment variables to attach files.",
         "error"
       );
-      return;
+      return false;
     }
     setCircUploading(true);
     try {
       let attachmentUrl: string | undefined;
-      let attachmentType: "image" | "pdf" | undefined;
-      if (circFile) {
+      let attachmentType: AttachmentType | undefined;
+      let audioDurationSec: number | undefined;
+      if (voiceAtt) {
+        attachmentUrl = voiceAtt.attachmentUrl;
+        attachmentType = "audio";
+        audioDurationSec = voiceAtt.audioDurationSec;
+      } else if (circFile) {
         const up = await uploadToCloudinary(circFile);
         attachmentUrl = up.secureUrl;
         attachmentType = attachmentTypeFromFile(circFile);
       }
-      const body = circData.description.trim();
+      const body = circData.description.trim() || "[Voice message]";
       await sendCircular({
         title: circData.title.trim(),
         description: body,
@@ -83,16 +104,24 @@ export default function CircularsScreen() {
         targetAudience: circData.targetAudience,
         attachmentUrl,
         attachmentType,
+        audioDurationSec,
       });
       setCircData({ title: "", description: "", targetAudience: "both" });
       setCircFile(null);
+      setPendingVoice(null);
       setShowCompose(false);
+      return true;
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Could not publish.";
       showAlert("Failed", msg, "error");
+      return false;
     } finally {
       setCircUploading(false);
     }
+  };
+
+  const handleSendCircular = async () => {
+    await publishCircular();
   };
 
   return (
@@ -126,21 +155,23 @@ export default function CircularsScreen() {
           />
         </div>
 
-        <div className="flex gap-2 overflow-x-auto no-scrollbar">
-          {(["all", "teachers", "parents"] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-6 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${
-                filter === f 
-                  ? "bg-indigo-600 text-white shadow-lg shadow-indigo-100" 
-                  : "bg-white text-gray-400 border border-gray-100"
-              }`}
-            >
-              {f === "all" ? "All Notices" : f === "teachers" ? "For Staff" : "For Parents"}
-            </button>
-          ))}
-        </div>
+        {audienceFilters.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto no-scrollbar">
+            {audienceFilters.map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`px-6 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${
+                  filter === f 
+                    ? "bg-indigo-600 text-white shadow-lg shadow-indigo-100" 
+                    : "bg-white text-gray-400 border border-gray-100"
+                }`}
+              >
+                {f === "all" ? "All Notices" : f === "teachers" ? "For Staff" : "For Parents"}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Circulars List */}
@@ -173,6 +204,11 @@ export default function CircularsScreen() {
               </div>
               <h4 className="text-[15px] font-black text-gray-900 mt-2 leading-tight">{c.title}</h4>
               <p className="text-xs text-gray-400 font-medium line-clamp-2 mt-1 leading-relaxed">{c.description || c.content}</p>
+              {c.attachmentType === "audio" && (
+                <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                  Voice message
+                </span>
+              )}
               
               <div className="flex items-center gap-2 mt-4 text-indigo-500">
                 <BookOpen className="w-3 h-3" />
@@ -216,26 +252,41 @@ export default function CircularsScreen() {
                 onChange={(e) => setCircData((p) => ({ ...p, title: e.target.value }))}
                 className="w-full rounded-2xl bg-gray-50 px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              <textarea
-                placeholder="Description *"
-                value={circData.description}
-                onChange={(e) => setCircData((p) => ({ ...p, description: e.target.value }))}
-                rows={4}
-                className="w-full resize-none rounded-2xl bg-gray-50 px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-200"
-              />
+              <div className="flex items-end gap-2">
+                <textarea
+                  placeholder="Description *"
+                  value={circData.description}
+                  onChange={(e) => setCircData((p) => ({ ...p, description: e.target.value }))}
+                  rows={4}
+                  className="min-w-0 flex-1 resize-none rounded-2xl bg-gray-50 px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                />
+                <VoiceRecorderControl
+                  disabled={circUploading}
+                  onPendingChange={setPendingVoice}
+                  onError={(msg) => showAlert("Voice message", msg, "error")}
+                />
+              </div>
               <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-4">
                 <Paperclip className="h-5 w-5 shrink-0 text-indigo-400" />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-black text-gray-900">Attachment (optional)</p>
                   <p className="truncate text-[11px] font-medium text-gray-400">
-                    {circFile ? circFile.name : "Image or PDF · Cloudinary"}
+                    {pendingVoice
+                      ? `Voice · ${pendingVoice.audioDurationSec}s (replaces file)`
+                      : circFile
+                        ? circFile.name
+                        : "Image or PDF · Cloudinary"}
                   </p>
                 </div>
                 <input
                   type="file"
                   accept="image/*,application/pdf"
                   className="hidden"
-                  onChange={(e) => setCircFile(e.target.files?.[0] ?? null)}
+                  disabled={Boolean(pendingVoice)}
+                  onChange={(e) => {
+                    setCircFile(e.target.files?.[0] ?? null);
+                    setPendingVoice(null);
+                  }}
                 />
               </label>
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Audience</p>

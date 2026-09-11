@@ -2,16 +2,17 @@
 
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Plus, School, Trash2, X, Users, GraduationCap, Calendar, CalendarClock, ChevronLeft, ChevronRight, Info, Paperclip, Loader2 } from "lucide-react";
+import { ArrowLeft, Plus, School, Trash2, X, Users, GraduationCap, Calendar, CalendarClock, ChevronLeft, ChevronRight, Info, Paperclip, Loader2, Wallet } from "lucide-react";
 import { useApp, STANDARD_GRADES, ClassRoom, AttendanceRecord } from "@/context/AppContext";
 import MobileSelect from "@/components/ui/MobileSelect";
+import ClassFeeManagementPanel from "@/components/ui/ClassFeeManagementPanel";
 import {
-  attachmentTypeFromFile,
+  imageOrPdfTypeFromFile,
   isCloudinaryConfigured,
   uploadToCloudinary,
 } from "@/lib/cloudinary";
 
-type View = "grades" | "sections" | "section_students" | "section_attendance";
+type View = "grades" | "sections" | "section_students" | "section_attendance" | "section_fees";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -35,7 +36,7 @@ export default function ManageClassesScreen() {
     setActiveTab, studentDetailReturnTab, setStudentDetailReturnTab,
     showConfirm, showAlert, updateStudent, setSelectedStudent,
     timetables, upsertClassTimetable, deleteClassTimetable,
-    setClassTeacherForClass,
+    setClassTeacherForClass, sendNotification,
   } = useApp();
 
   const [view, setView] = useState<View>("grades");
@@ -184,7 +185,7 @@ export default function ManageClassesScreen() {
       const up = await uploadToCloudinary(ttFile);
       await upsertClassTimetable(selectedSection.id, {
         attachmentUrl: up.secureUrl,
-        attachmentType: attachmentTypeFromFile(ttFile),
+        attachmentType: imageOrPdfTypeFromFile(ttFile),
       });
       setTtFile(null);
     } catch (e: unknown) {
@@ -310,6 +311,23 @@ export default function ManageClassesScreen() {
     );
   }
 
+  // ── Section Fee Management ──────────────────────────────────────────────────
+  if (view === "section_fees" && selectedSection) {
+    const sectionStudents = students.filter((s) => s.classId === selectedSection.id);
+    return (
+      <div className="pb-36 px-5 pt-6 animate-fade-slide-up">
+        <ClassFeeManagementPanel
+          classLabel={`${selectedSection.name} — Section ${selectedSection.section}`}
+          students={sectionStudents}
+          updateStudent={updateStudent}
+          sendNotification={sendNotification}
+          showAlert={showAlert}
+          onBack={() => setView("section_students")}
+        />
+      </div>
+    );
+  }
+
   // ── Section Students View ─────────────────────────────────────────────────────
   if (view === "section_students" && selectedSection) {
     const sectionStudents = students.filter(s => s.classId === selectedSection.id);
@@ -342,6 +360,13 @@ export default function ManageClassesScreen() {
             <Plus className="w-5 h-5" />
           </button>
           <button
+            onClick={() => setView("section_fees")}
+            className="w-10 h-10 bg-teal-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-teal-200 active:scale-90 transition-transform"
+            aria-label="Fee Management"
+          >
+            <Wallet className="w-5 h-5" />
+          </button>
+          <button
             onClick={() => {
               const now = new Date();
               const months = getTwelveMonths(attendanceStartYear, attendanceStartMonth);
@@ -356,6 +381,20 @@ export default function ManageClassesScreen() {
             <Calendar className="w-5 h-5" />
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setView("section_fees")}
+          className="mb-6 flex w-full items-center gap-4 rounded-[28px] bg-teal-600 p-5 text-left text-white shadow-lg shadow-teal-200 active:scale-[0.99]"
+        >
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20">
+            <Wallet className="h-6 w-6" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-black">Fee Management</p>
+            <p className="text-[10px] text-white/70 mt-0.5">Set total/remaining fees & send reminders</p>
+          </div>
+        </button>
 
         <div className="mb-8 rounded-[28px] border border-sky-100 bg-white p-5 shadow-sm">
           <div className="flex items-start gap-3">

@@ -4,13 +4,18 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft, BookOpen, Calendar, CalendarClock, Users, CheckCircle2, Check, X, Plus, ChevronLeft, ChevronRight, Info,
-  Paperclip, Loader2, Trash2,
+  Paperclip, Loader2, Trash2, Wallet,
 } from "lucide-react";
 import { useApp, UserProfile, ClassRoom, AttendanceRecord } from "@/context/AppContext";
 import MobileSelect from "@/components/ui/MobileSelect";
 import MobileMultiSelect from "@/components/ui/MobileMultiSelect";
+import VoiceRecorderControl, {
+  type PendingVoiceAttachment,
+} from "@/components/ui/VoiceRecorderControl";
+import PdfAttachControl from "@/components/ui/PdfAttachControl";
+import ClassFeeManagementPanel from "@/components/ui/ClassFeeManagementPanel";
 import {
-  attachmentTypeFromFile,
+  imageOrPdfTypeFromFile,
   isCloudinaryConfigured,
   uploadToCloudinary,
 } from "@/lib/cloudinary";
@@ -19,7 +24,7 @@ type Action = "none" | "attendance" | "homework" | "notification";
 type Priority = "High" | "Medium" | "Low";
 type ClassMessageAction = "none" | "notification" | "fee_reminder";
 
-type ViewMode = "manage" | "attendance_history" | "homework_history";
+type ViewMode = "manage" | "attendance_history" | "homework_history" | "fee_management";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -87,6 +92,8 @@ export default function TeacherClassesScreen() {
   const [notifForm, setNotifForm] = useState({
     title: "", message: "", type: "general" as "fee" | "general" | "instruction"
   });
+  const [pendingNotifVoice, setPendingNotifVoice] = useState<PendingVoiceAttachment | null>(null);
+  const [notifPdf, setNotifPdf] = useState<File | null>(null);
 
   // Fee reminder state (reuses notifications collection/type="fee")
   const [feeForm, setFeeForm] = useState({
@@ -97,7 +104,10 @@ export default function TeacherClassesScreen() {
     paymentNote: "",
     audience: "all" as "all" | "selected",
   });
+  const [pendingFeeVoice, setPendingFeeVoice] = useState<PendingVoiceAttachment | null>(null);
+  const [feePdf, setFeePdf] = useState<File | null>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [attachUploading, setAttachUploading] = useState(false);
 
   // Add student state
   const [showAddStudent, setShowAddStudent] = useState(false);
@@ -227,33 +237,78 @@ export default function TeacherClassesScreen() {
     setAction("none");
   };
 
-  const handleSendNotification = async () => {
-    if (!notifForm.title || !notifForm.message || !selectedClass) {
-      showAlert("Missing Info", "Title, message, and class selection are required.", "error");
-      return;
+  const publishClassNotification = async (voice?: PendingVoiceAttachment | null) => {
+    const voiceAtt = voice ?? pendingNotifVoice;
+    if (!notifForm.title.trim() || !selectedClass) {
+      showAlert("Missing Info", "Title and class selection are required.", "error");
+      return false;
     }
-    
-    // Send notification to all students in this class (their parents will see it)
-    for (const student of classStudents) {
-      await sendNotification({
-        title: notifForm.title,
-        message: notifForm.message,
-        type: notifForm.type,
-        targetType: "student",
-        targetId: student.id
-      });
+    if (!notifForm.message.trim() && !voiceAtt && !notifPdf) {
+      showAlert("Missing Info", "Message, voice, or PDF is required.", "error");
+      return false;
     }
-    
-    setNotifForm({ title: "", message: "", type: "general" });
-    setAction("none");
-    triggerSuccess("Notification sent to all parents!");
+    if (notifPdf && !isCloudinaryConfigured()) {
+      showAlert("Upload not configured", "Add Cloudinary env vars to attach PDFs.", "error");
+      return false;
+    }
+
+    setAttachUploading(true);
+    try {
+      let attachmentUrl: string | undefined;
+      let attachmentType: "audio" | "pdf" | undefined;
+      let audioDurationSec: number | undefined;
+      if (voiceAtt) {
+        attachmentUrl = voiceAtt.attachmentUrl;
+        attachmentType = "audio";
+        audioDurationSec = voiceAtt.audioDurationSec;
+      } else if (notifPdf) {
+        const up = await uploadToCloudinary(notifPdf);
+        attachmentUrl = up.secureUrl;
+        attachmentType = "pdf";
+      }
+
+      const message = notifForm.message.trim() || (voiceAtt ? "[Voice message]" : "[PDF attachment]");
+      for (const student of classStudents) {
+        await sendNotification({
+          title: notifForm.title.trim(),
+          message,
+          type: notifForm.type,
+          targetType: "student",
+          targetId: student.id,
+          attachmentUrl,
+          attachmentType,
+          audioDurationSec,
+        });
+      }
+
+      setNotifForm({ title: "", message: "", type: "general" });
+      setPendingNotifVoice(null);
+      setNotifPdf(null);
+      setAction("none");
+      triggerSuccess("Notification sent to all parents!");
+      return true;
+    } catch (e: unknown) {
+      showAlert("Failed", e instanceof Error ? e.message : "Could not send.", "error");
+      return false;
+    } finally {
+      setAttachUploading(false);
+    }
   };
 
-  const handleSendFeeReminder = async () => {
-    if (!selectedClass) return;
-    if (!feeForm.title.trim() || !feeForm.description.trim()) {
-      showAlert("Missing Info", "Title and description are required.", "error");
-      return;
+  const handleSendNotification = async () => {
+    await publishClassNotification();
+  };
+
+  const publishFeeReminder = async (voice?: PendingVoiceAttachment | null) => {
+    const voiceAtt = voice ?? pendingFeeVoice;
+    if (!selectedClass) return false;
+    if (!feeForm.title.trim()) {
+      showAlert("Missing Info", "Title is required.", "error");
+      return false;
+    }
+    if (!feeForm.description.trim() && !voiceAtt && !feePdf) {
+      showAlert("Missing Info", "Description, voice, or PDF is required.", "error");
+      return false;
     }
     const targets =
       feeForm.audience === "all"
@@ -261,40 +316,75 @@ export default function TeacherClassesScreen() {
         : selectedStudentIds;
     if (targets.length === 0) {
       showAlert("Pick students", "Select at least one student.", "error");
-      return;
+      return false;
     }
 
     const amt = feeForm.feeAmount.trim() ? Number(feeForm.feeAmount) : undefined;
     if (feeForm.feeAmount.trim() && (Number.isNaN(amt) || amt! < 0)) {
       showAlert("Invalid amount", "Fee amount must be a valid number.", "error");
-      return;
+      return false;
+    }
+    if (feePdf && !isCloudinaryConfigured()) {
+      showAlert("Upload not configured", "Add Cloudinary env vars to attach PDFs.", "error");
+      return false;
     }
 
-    for (const studentId of targets) {
-      const notificationData: any = {
-        title: feeForm.title.trim(),
-        message: feeForm.description.trim(),
-        type: "fee",
-        targetType: "student",
-        targetId: studentId,
-        feeAmount: amt,
-        dueDate: feeForm.dueDate || undefined,
-        audienceScope: feeForm.audience,
-        targetStudentIds: feeForm.audience === "selected" ? targets : undefined,
-      };
-      
-      // Only include paymentNote if it has content
-      if (feeForm.paymentNote.trim()) {
-        notificationData.paymentNote = feeForm.paymentNote.trim();
+    setAttachUploading(true);
+    try {
+      let attachmentUrl: string | undefined;
+      let attachmentType: "audio" | "pdf" | undefined;
+      let audioDurationSec: number | undefined;
+      if (voiceAtt) {
+        attachmentUrl = voiceAtt.attachmentUrl;
+        attachmentType = "audio";
+        audioDurationSec = voiceAtt.audioDurationSec;
+      } else if (feePdf) {
+        const up = await uploadToCloudinary(feePdf);
+        attachmentUrl = up.secureUrl;
+        attachmentType = "pdf";
       }
-      
-      await sendNotification(notificationData);
-    }
 
-    setFeeForm({ title: "", description: "", feeAmount: "", dueDate: "", paymentNote: "", audience: "all" });
-    setSelectedStudentIds([]);
-    setMessageAction("none");
-    triggerSuccess("Fee reminder sent!");
+      const message = feeForm.description.trim() || (voiceAtt ? "[Voice message]" : "[PDF attachment]");
+      for (const studentId of targets) {
+        const notificationData: Parameters<typeof sendNotification>[0] = {
+          title: feeForm.title.trim(),
+          message,
+          type: "fee",
+          targetType: "student",
+          targetId: studentId,
+          feeAmount: amt,
+          dueDate: feeForm.dueDate || undefined,
+          audienceScope: feeForm.audience,
+          targetStudentIds: feeForm.audience === "selected" ? targets : undefined,
+          attachmentUrl,
+          attachmentType,
+          audioDurationSec,
+        };
+
+        if (feeForm.paymentNote.trim()) {
+          notificationData.paymentNote = feeForm.paymentNote.trim();
+        }
+
+        await sendNotification(notificationData);
+      }
+
+      setFeeForm({ title: "", description: "", feeAmount: "", dueDate: "", paymentNote: "", audience: "all" });
+      setSelectedStudentIds([]);
+      setPendingFeeVoice(null);
+      setFeePdf(null);
+      setMessageAction("none");
+      triggerSuccess("Fee reminder sent!");
+      return true;
+    } catch (e: unknown) {
+      showAlert("Failed", e instanceof Error ? e.message : "Could not send.", "error");
+      return false;
+    } finally {
+      setAttachUploading(false);
+    }
+  };
+
+  const handleSendFeeReminder = async () => {
+    await publishFeeReminder();
   };
 
   const handleAddStudent = async () => {
@@ -341,7 +431,7 @@ export default function TeacherClassesScreen() {
     setTtUploading(true);
     try {
       const up = await uploadToCloudinary(ttFile);
-      const attachmentType = attachmentTypeFromFile(ttFile);
+      const attachmentType = imageOrPdfTypeFromFile(ttFile);
       await upsertClassTimetable(selectedClass.id, {
         attachmentUrl: up.secureUrl,
         attachmentType,
@@ -689,6 +779,15 @@ export default function TeacherClassesScreen() {
               portalTarget
             )}
           </>
+        ) : viewMode === "fee_management" ? (
+          <ClassFeeManagementPanel
+            classLabel={`${selectedClass.name} — ${selectedClass.section}`}
+            students={classStudents}
+            updateStudent={updateStudent}
+            sendNotification={sendNotification}
+            showAlert={showAlert}
+            onBack={() => setViewMode("manage")}
+          />
         ) : viewMode === "homework_history" ? (
           <>
             <div className="flex items-center justify-between mb-4">
@@ -837,6 +936,18 @@ export default function TeacherClassesScreen() {
                 <div>
                   <p className="text-sm font-black">Send Notification</p>
                   <p className="text-[10px] text-white/70 mt-0.5">Message all parents</p>
+                </div>
+              </button>
+              <button
+                onClick={() => setViewMode("fee_management")}
+                className="bg-teal-600 text-white p-5 lg:p-4 rounded-[28px] lg:rounded-xl flex flex-col gap-3 lg:gap-2 active:scale-95 transition-transform shadow-lg shadow-teal-200 text-left"
+              >
+                <div className="bg-white/20 w-10 h-10 lg:w-8 lg:h-8 rounded-xl flex items-center justify-center">
+                  <Wallet className="w-5 h-5 lg:w-4 lg:h-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-black">Fee Management</p>
+                  <p className="text-[10px] text-white/70 mt-0.5">Set dues & send reminders</p>
                 </div>
               </button>
               <button
@@ -1162,13 +1273,32 @@ export default function TeacherClassesScreen() {
               </div>
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Message *</p>
-                <textarea
-                  value={notifForm.message}
-                  onChange={e => setNotifForm(p => ({ ...p, message: e.target.value }))}
-                  placeholder="Enter your message to parents"
-                  rows={4}
-                  className="w-full bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-200 resize-none"
-                />
+                <div className="flex items-end gap-2">
+                  <textarea
+                    value={notifForm.message}
+                    onChange={e => setNotifForm(p => ({ ...p, message: e.target.value }))}
+                    placeholder="Enter your message to parents"
+                    rows={4}
+                    className="min-w-0 flex-1 bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-200 resize-none"
+                  />
+                  <VoiceRecorderControl
+                    disabled={attachUploading}
+                    onPendingChange={(v) => {
+                      setPendingNotifVoice(v);
+                      if (v) setNotifPdf(null);
+                    }}
+                    onError={(msg) => showAlert("Voice message", msg, "error")}
+                  />
+                  <PdfAttachControl
+                    file={notifPdf}
+                    disabled={attachUploading}
+                    blockedByVoice={Boolean(pendingNotifVoice)}
+                    onChange={(f) => {
+                      setNotifPdf(f);
+                      if (f) setPendingNotifVoice(null);
+                    }}
+                  />
+                </div>
               </div>
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Type</p>
@@ -1237,13 +1367,32 @@ export default function TeacherClassesScreen() {
               </div>
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Description *</p>
-                <textarea
-                  value={feeForm.description}
-                  onChange={(e) => setFeeForm((p) => ({ ...p, description: e.target.value }))}
-                  placeholder="Add fee details and instructions…"
-                  rows={4}
-                  className="w-full bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-none"
-                />
+                <div className="flex items-end gap-2">
+                  <textarea
+                    value={feeForm.description}
+                    onChange={(e) => setFeeForm((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Add fee details and instructions…"
+                    rows={4}
+                    className="min-w-0 flex-1 bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-none"
+                  />
+                  <VoiceRecorderControl
+                    disabled={attachUploading}
+                    onPendingChange={(v) => {
+                      setPendingFeeVoice(v);
+                      if (v) setFeePdf(null);
+                    }}
+                    onError={(msg) => showAlert("Voice message", msg, "error")}
+                  />
+                  <PdfAttachControl
+                    file={feePdf}
+                    disabled={attachUploading}
+                    blockedByVoice={Boolean(pendingFeeVoice)}
+                    onChange={(f) => {
+                      setFeePdf(f);
+                      if (f) setPendingFeeVoice(null);
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

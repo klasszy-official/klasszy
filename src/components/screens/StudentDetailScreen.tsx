@@ -3,9 +3,15 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { ArrowLeft, User, Phone, MapPin, Calendar, Droplet, MessageSquare, Send, Plus, Check, X, Trash2 } from "lucide-react";
 import { createPortal } from "react-dom";
-import { useApp, Student, StudentPersonalDetails, Remark } from "@/context/AppContext";
+import { useApp, Student, StudentPersonalDetails, Remark, type AttachmentType } from "@/context/AppContext";
 import { computeStudentAttendanceStats } from "@/lib/attendance-utils";
 import MobileSelect from "@/components/ui/MobileSelect";
+import VoiceRecorderControl, {
+  type PendingVoiceAttachment,
+} from "@/components/ui/VoiceRecorderControl";
+import PdfAttachControl from "@/components/ui/PdfAttachControl";
+import ProfilePhotoUpload from "@/components/ui/ProfilePhotoUpload";
+import { isCloudinaryConfigured, uploadToCloudinary } from "@/lib/cloudinary";
 
 export default function StudentDetailScreen() {
   const { 
@@ -31,6 +37,9 @@ export default function StudentDetailScreen() {
   const [showAddRemark, setShowAddRemark] = useState(false);
   const [remarkMessage, setRemarkMessage] = useState("");
   const [remarkType, setRemarkType] = useState<"academic" | "behavior" | "general">("general");
+  const [pendingRemarkVoice, setPendingRemarkVoice] = useState<PendingVoiceAttachment | null>(null);
+  const [remarkPdf, setRemarkPdf] = useState<File | null>(null);
+  const [remarkUploading, setRemarkUploading] = useState(false);
   const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [isAddingStudent, setIsAddingStudent] = useState(false);
   const [detailsForm, setDetailsForm] = useState({
@@ -135,20 +144,44 @@ export default function StudentDetailScreen() {
     );
   }
 
-  const handleSendRemark = async () => {
-    if (!remarkMessage.trim()) {
-      showAlert("Error", "Please enter a remark message", "error");
-      return;
+  const publishRemark = async (voice?: PendingVoiceAttachment | null) => {
+    const voiceAtt = voice ?? pendingRemarkVoice;
+    if (!remarkMessage.trim() && !voiceAtt && !remarkPdf) {
+      showAlert("Error", "Please enter a message, voice, or PDF", "error");
+      return false;
+    }
+    if (remarkPdf && !isCloudinaryConfigured()) {
+      showAlert("Upload not configured", "Add Cloudinary env vars to attach PDFs.", "error");
+      return false;
     }
 
+    setRemarkUploading(true);
     try {
-      await sendRemark(selectedStudent!.id, remarkMessage, remarkType);
+      let attachment: { attachmentUrl?: string; attachmentType?: AttachmentType; audioDurationSec?: number } | undefined;
+      if (voiceAtt) {
+        attachment = voiceAtt;
+      } else if (remarkPdf) {
+        const up = await uploadToCloudinary(remarkPdf);
+        attachment = { attachmentUrl: up.secureUrl, attachmentType: "pdf" };
+      }
+
+      await sendRemark(selectedStudent!.id, remarkMessage, remarkType, attachment);
       setRemarkMessage("");
+      setPendingRemarkVoice(null);
+      setRemarkPdf(null);
       setShowAddRemark(false);
       showAlert("Success", "Remark sent successfully", "success");
+      return true;
     } catch (error: any) {
       showAlert("Error", error.message, "error");
+      return false;
+    } finally {
+      setRemarkUploading(false);
     }
+  };
+
+  const handleSendRemark = async () => {
+    await publishRemark();
   };
 
   const handleSaveDetails = async () => {
@@ -369,15 +402,24 @@ export default function StudentDetailScreen() {
           {/* Student Basic Info Card */}
           <div className="bg-white rounded-[32px] p-6 mb-6 shadow-sm border border-gray-100">
             <div className="flex items-center gap-4 mb-6">
-              <div className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center">
-                <User className="w-8 h-8 text-indigo-600" />
-              </div>
+              <ProfilePhotoUpload
+                photoUrl={selectedStudent.photoUrl}
+                name={selectedStudent.name}
+                size="md"
+                onError={(msg) => showAlert("Photo", msg, "error")}
+                onUploaded={async (url) => {
+                  await updateStudent(selectedStudent.id, { photoUrl: url });
+                  setSelectedStudent({ ...selectedStudent, photoUrl: url });
+                  showAlert("Success", "Student photo updated", "success");
+                }}
+              />
               <div className="flex-1">
                 <h3 className="text-xl font-black text-gray-900">{selectedStudent.name}</h3>
                 <p className="text-sm text-gray-400">ID: {selectedStudent.id.slice(0, 8)}</p>
                 <p className="text-sm font-medium text-indigo-600 mt-1">
                   {studentClass?.name}-{studentClass?.section}
                 </p>
+                <p className="text-[10px] font-bold text-gray-400 mt-1">Tap photo to upload</p>
               </div>
             </div>
 
@@ -639,13 +681,32 @@ export default function StudentDetailScreen() {
                 <div className="space-y-4">
                   <div>
                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Message</label>
-                    <textarea
-                      value={remarkMessage}
-                      onChange={(e) => setRemarkMessage(e.target.value)}
-                      className="w-full bg-gray-50 border-2 border-transparent rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:bg-white focus:border-indigo-100 transition-all resize-none"
-                      rows={4}
-                      placeholder="Enter remark message"
-                    />
+                    <div className="flex items-end gap-2">
+                      <textarea
+                        value={remarkMessage}
+                        onChange={(e) => setRemarkMessage(e.target.value)}
+                        className="min-w-0 flex-1 bg-gray-50 border-2 border-transparent rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:bg-white focus:border-indigo-100 transition-all resize-none"
+                        rows={4}
+                        placeholder="Enter remark message"
+                      />
+                      <VoiceRecorderControl
+                        disabled={remarkUploading}
+                        onPendingChange={(v) => {
+                          setPendingRemarkVoice(v);
+                          if (v) setRemarkPdf(null);
+                        }}
+                        onError={(msg) => showAlert("Voice message", msg, "error")}
+                      />
+                      <PdfAttachControl
+                        file={remarkPdf}
+                        disabled={remarkUploading}
+                        blockedByVoice={Boolean(pendingRemarkVoice)}
+                        onChange={(f) => {
+                          setRemarkPdf(f);
+                          if (f) setPendingRemarkVoice(null);
+                        }}
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -667,9 +728,10 @@ export default function StudentDetailScreen() {
                 <div className="flex gap-3 mt-6">
                   <button
                     onClick={handleSendRemark}
-                    className="flex-1 bg-indigo-600 text-white py-4 rounded-2xl font-black text-sm uppercase tracking-widest shadow-lg shadow-indigo-200 active:scale-95 transition-all hover:bg-indigo-700"
+                    disabled={remarkUploading}
+                    className="flex-1 bg-indigo-600 text-white py-4 rounded-2xl font-black text-sm uppercase tracking-widest shadow-lg shadow-indigo-200 active:scale-95 transition-all hover:bg-indigo-700 disabled:opacity-60"
                   >
-                    Send Remark
+                    {remarkUploading ? "Sending…" : "Send Remark"}
                   </button>
                 </div>
               </div>

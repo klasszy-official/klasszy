@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { CalendarClock, FileText, Plus, X, Paperclip, Loader2, Trash2 } from "lucide-react";
 import { useApp, Exam } from "@/context/AppContext";
 import FileAttachmentPreview from "@/components/ui/FileAttachmentPreview";
-import { attachmentTypeFromFile, isCloudinaryConfigured, uploadToCloudinary } from "@/lib/cloudinary";
+import { imageOrPdfTypeFromFile, isCloudinaryConfigured, uploadToCloudinary } from "@/lib/cloudinary";
 import { getLocalISODate, isActiveBetween, isExpiredAfter, type ISODateString } from "@/lib/date-window";
 
 type Tab = "upcoming" | "active" | "previous";
@@ -53,7 +53,7 @@ export default function ExamsScreen() {
       if (file) {
         const up = await uploadToCloudinary(file);
         attachmentUrl = up.secureUrl;
-        attachmentType = attachmentTypeFromFile(file);
+        attachmentType = imageOrPdfTypeFromFile(file);
       }
       await createExam({
         name: data.name.trim(),

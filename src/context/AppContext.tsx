@@ -73,6 +73,7 @@ export interface UserProfile {
   email: string;
   password?: string;
   role: UserRole;
+  photoUrl?: string;
   classIds?: string[]; // for teachers
   classTeacherClassIds?: string[]; // for teachers (classes where they are the class teacher)
   studentIds?: string[]; // for parents
@@ -88,6 +89,10 @@ export interface Student {
   parentId: string; // userId
   username?: string;
   password?: string;
+  photoUrl?: string;
+  /** Manually managed by teacher/admin */
+  totalFee?: number;
+  remainingFee?: number;
 }
 
 export interface StudentPersonalDetails {
@@ -104,6 +109,8 @@ export interface StudentPersonalDetails {
   updatedAt: Timestamp;
 }
 
+export type AttachmentType = "image" | "pdf" | "audio";
+
 export interface Remark {
   id: string;
   studentId: string;
@@ -111,6 +118,9 @@ export interface Remark {
   teacherName: string;
   message: string;
   type: "academic" | "behavior" | "general";
+  attachmentUrl?: string;
+  attachmentType?: AttachmentType;
+  audioDurationSec?: number;
   createdAt: Timestamp;
 }
 
@@ -164,6 +174,9 @@ export interface NotificationItem {
   paymentNote?: string;
   audienceScope?: "all" | "selected";
   targetStudentIds?: string[];
+  attachmentUrl?: string;
+  attachmentType?: AttachmentType;
+  audioDurationSec?: number;
   createdById: string;
   createdByName: string;
   createdByRole: UserRole;
@@ -200,7 +213,8 @@ export interface Circular {
   /** @deprecated prefer attachmentUrl + attachmentType */
   imageUrl?: string;
   attachmentUrl?: string;
-  attachmentType?: "image" | "pdf";
+  attachmentType?: AttachmentType;
+  audioDurationSec?: number;
   createdBy: string;
   /** Same as createdBy (user id); set for new Cloudinary-based uploads */
   uploadedBy?: string;
@@ -340,7 +354,12 @@ interface AppContextType {
   selectedCircular: Circular | null;
   setSelectedCircular: (c: Circular | null) => void;
   updateStudentPersonalDetails: (studentId: string, data: Omit<StudentPersonalDetails, "id" | "studentId" | "createdAt" | "updatedAt">) => Promise<void>;
-  sendRemark: (studentId: string, message: string, type: "academic" | "behavior" | "general") => Promise<void>;
+  sendRemark: (
+    studentId: string,
+    message: string,
+    type: "academic" | "behavior" | "general",
+    attachment?: { attachmentUrl?: string; attachmentType?: AttachmentType; audioDurationSec?: number }
+  ) => Promise<void>;
   getStudentRemarks: (studentId: string) => Remark[];
   applyLeave: (data: { studentId: string; fromDate: string; toDate: string; reason: string }) => Promise<void>;
   teacherReviewLeave: (leaveId: string, data: { decision: "approve" | "reject"; remark?: string }) => Promise<void>;
@@ -353,6 +372,14 @@ interface AppContextType {
     type: "fee" | "general" | "instruction";
     targetType: "student" | "class";
     targetId: string;
+    feeAmount?: number;
+    dueDate?: string;
+    paymentNote?: string;
+    audienceScope?: "all" | "selected";
+    targetStudentIds?: string[];
+    attachmentUrl?: string;
+    attachmentType?: AttachmentType;
+    audioDurationSec?: number;
   }) => Promise<void>;
   markNotificationsAsRead: (notificationIds?: string[]) => Promise<void>;
   showAlert: (title: string, message: string, type?: "success" | "error") => void;
@@ -1048,6 +1075,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateUserProfile = async (id: string, data: Partial<UserProfile>) => {
     await updateDoc(doc(db, "users", id), data);
+    if (user?.id === id) {
+      setUser((prev) => (prev ? { ...prev, ...data } : prev));
+    }
   };
 
   const deleteUser = async (id: string) => {
@@ -1146,16 +1176,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const sendRemark = async (studentId: string, message: string, type: "academic" | "behavior" | "general") => {
+  const sendRemark = async (
+    studentId: string,
+    message: string,
+    type: "academic" | "behavior" | "general",
+    attachment?: { attachmentUrl?: string; attachmentType?: AttachmentType; audioDurationSec?: number }
+  ) => {
     if (!school || !user) return;
-    
+
+    const hasAttachment = Boolean(attachment?.attachmentUrl);
+    const trimmed = message.trim();
+    if (!trimmed && !hasAttachment) return;
+
+    const fallback =
+      attachment?.attachmentType === "audio"
+        ? "[Voice message]"
+        : attachment?.attachmentType === "pdf"
+          ? "[PDF attachment]"
+          : "[Attachment]";
+
     await addDoc(collection(db, "remarks"), {
       schoolId: school.id,
       studentId,
       teacherId: user.id,
       teacherName: user.name,
-      message,
+      message: trimmed || fallback,
       type,
+      ...(attachment?.attachmentUrl
+        ? {
+            attachmentUrl: attachment.attachmentUrl,
+            attachmentType: attachment.attachmentType,
+            audioDurationSec: attachment.audioDurationSec,
+          }
+        : {}),
       createdAt: Timestamp.now()
     });
   };
@@ -1248,6 +1301,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     paymentNote?: string;
     audienceScope?: "all" | "selected";
     targetStudentIds?: string[];
+    attachmentUrl?: string;
+    attachmentType?: AttachmentType;
+    audioDurationSec?: number;
   }) => {
     if (!school || !user) return;
     await addDoc(collection(db, "notifications"), {

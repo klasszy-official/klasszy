@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, MessageSquare, X } from "lucide-react";
+import { MessageSquare, Mic, FileText, X } from "lucide-react";
 import { useApp, Remark } from "@/context/AppContext";
+import VoiceMessagePlayer from "@/components/ui/VoiceMessagePlayer";
+import FileAttachmentPreview from "@/components/ui/FileAttachmentPreview";
+import { formatAudioDuration } from "@/lib/cloudinary";
 
 export default function RemarksScreen() {
-  const { user, students, remarks, setActiveTab } = useApp();
+  const { user, students, remarks } = useApp();
   const [selectedRemark, setSelectedRemark] = useState<Remark | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
 
@@ -58,10 +61,25 @@ export default function RemarksScreen() {
                       </span>
                     </div>
                     <p className="text-sm font-bold text-gray-900 line-clamp-2">{remark.message}</p>
+                    {remark.attachmentType === "audio" && remark.attachmentUrl && (
+                      <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                        <Mic className="h-3 w-3" />
+                        Voice
+                        {remark.audioDurationSec != null
+                          ? ` · ${formatAudioDuration(remark.audioDurationSec)}`
+                          : ""}
+                      </span>
+                    )}
+                    {remark.attachmentType === "pdf" && remark.attachmentUrl && (
+                      <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-rose-500">
+                        <FileText className="h-3 w-3" />
+                        PDF
+                      </span>
+                    )}
+                    <p className="text-[10px] text-gray-400 font-medium mt-1">
+                      by {remark.teacherName}
+                    </p>
                   </div>
-                  <p className="text-[10px] text-gray-400 font-medium mt-1">
-                    by {remark.teacherName}
-                  </p>
                 </div>
               </div>
             ))
@@ -111,24 +129,39 @@ export default function RemarksScreen() {
                     {new Date(selectedRemark.createdAt.seconds * 1000).toLocaleTimeString()}
                   </span>
                 </div>
-                </div>
-                <p className="text-base font-bold text-gray-900 leading-relaxed mb-3">{selectedRemark.message}</p>
-                <div className="flex items-center gap-4 mt-3">
-                  <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                    <span className="text-[10px] font-black text-gray-600">👤</span>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Sent By</p>
-                    <p className="text-sm font-bold text-gray-800">{selectedRemark.teacherName}</p>
-                  </div>
-                </div>
+              </div>
+              <p className="text-base font-bold text-gray-900 leading-relaxed mb-3">{selectedRemark.message}</p>
 
-                <div className="mt-5 rounded-2xl border border-dashed border-gray-200 bg-gray-50 p-4">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Note</p>
-                  <p className="text-sm font-semibold text-gray-700 mt-1">
-                    Remarks are shared by school staff for parent awareness.
-                  </p>
+              {selectedRemark.attachmentType === "audio" && selectedRemark.attachmentUrl && (
+                <VoiceMessagePlayer
+                  url={selectedRemark.attachmentUrl}
+                  durationSec={selectedRemark.audioDurationSec}
+                />
+              )}
+              {selectedRemark.attachmentType === "pdf" && selectedRemark.attachmentUrl && (
+                <FileAttachmentPreview
+                  url={selectedRemark.attachmentUrl}
+                  type="pdf"
+                  title="Remark attachment"
+                />
+              )}
+
+              <div className="flex items-center gap-4 mt-3">
+                <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+                  <span className="text-[10px] font-black text-gray-600">👤</span>
                 </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Sent By</p>
+                  <p className="text-sm font-bold text-gray-800">{selectedRemark.teacherName}</p>
+                </div>
+              </div>
+
+              <div className="mt-5 rounded-2xl border border-dashed border-gray-200 bg-gray-50 p-4">
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Note</p>
+                <p className="text-sm font-semibold text-gray-700 mt-1">
+                  Remarks are shared by school staff for parent awareness.
+                </p>
+              </div>
             </div>
           </div>
         </div>

@@ -79,7 +79,12 @@ export default function CircularDetailScreen() {
               attachmentTypeFromUrl(rawUrl);
             return (
               <div className="mb-8">
-                <FileAttachmentPreview url={rawUrl} type={t} title={selectedCircular.title} />
+                <FileAttachmentPreview
+                  url={rawUrl}
+                  type={t}
+                  title={selectedCircular.title}
+                  audioDurationSec={selectedCircular.audioDurationSec}
+                />
               </div>
             );
           })()}

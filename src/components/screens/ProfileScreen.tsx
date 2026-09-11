@@ -10,15 +10,25 @@ import {
   Bell,
   HelpCircle,
   School as SchoolIcon,
-  Edit3,
   FileText,
   Trash2,
 } from "lucide-react";
-import { useApp, StudentPersonalDetails } from "@/context/AppContext";
+import { useApp } from "@/context/AppContext";
 import { useRouter } from "next/navigation";
+import ProfilePhotoUpload from "@/components/ui/ProfilePhotoUpload";
 
 export default function ProfileScreen() {
-  const { user, school, logout, students, studentDetails, classes } = useApp();
+  const {
+    user,
+    school,
+    logout,
+    students,
+    studentDetails,
+    classes,
+    updateUserProfile,
+    updateStudent,
+    showAlert,
+  } = useApp();
   const router = useRouter();
   if (!user) return null;
 
@@ -29,8 +39,6 @@ export default function ProfileScreen() {
     { icon: Trash2, label: "Account Deletion", sub: "Request data removal" },
     { icon: HelpCircle, label: "Help & Support", sub: "FAQ, contact us" },
   ];
-
-  const avatar = user.name.split(" ").map(n => n[0]).join("");
 
   // Get student and their personal details for parent
   const currentStudent = user.role === "parent" ? students.find(s => s.parentId === user.id) : null;
@@ -59,14 +67,23 @@ export default function ProfileScreen() {
       <div className="animate-scale-in glass-dark rounded-[40px] p-7 flex flex-col items-center text-center relative overflow-hidden">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-20 bg-indigo-600/20 blur-2xl rounded-full" />
 
-        <div className="relative z-10 w-20 h-20 bg-indigo-600 rounded-[28px] flex items-center justify-center text-white text-2xl font-black shadow-2xl shadow-indigo-900/50 mb-4 uppercase">
-          {avatar}
+        <div className="relative z-10 mb-4">
+          <ProfilePhotoUpload
+            photoUrl={user.photoUrl}
+            name={user.name}
+            onError={(msg) => showAlert("Photo", msg, "error")}
+            onUploaded={async (url) => {
+              await updateUserProfile(user.id, { photoUrl: url });
+              showAlert("Success", "Profile photo updated", "success");
+            }}
+          />
         </div>
         <h2 className="text-xl font-black text-white">{user.name}</h2>
         <p className="text-sm text-white/50 font-bold uppercase tracking-widest mt-1">
           {user.role} Account
         </p>
         <p className="text-xs text-white/30 mt-2 font-medium">{school?.name}</p>
+        <p className="text-[10px] font-bold text-white/40 mt-2">Tap photo to upload</p>
 
         {parentClassLabel && (
           <p className="mt-3 rounded-xl bg-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white/90 ring-1 ring-white/15">
@@ -133,6 +150,23 @@ export default function ProfileScreen() {
               {currentStudent.name}
             </span>
           </div>
+
+          <div className="mb-5 flex items-center gap-4">
+            <ProfilePhotoUpload
+              photoUrl={currentStudent.photoUrl}
+              name={currentStudent.name}
+              size="md"
+              onError={(msg) => showAlert("Photo", msg, "error")}
+              onUploaded={async (url) => {
+                await updateStudent(currentStudent.id, { photoUrl: url });
+                showAlert("Success", "Student photo updated", "success");
+              }}
+            />
+            <div>
+              <p className="text-sm font-black text-gray-900">{currentStudent.name}</p>
+              <p className="text-[10px] font-bold text-gray-400 mt-1">Tap to upload student photo</p>
+            </div>
+          </div>
           
           {studentPersonalDetails ? (
             <div className="space-y-4">
@@ -141,7 +175,7 @@ export default function ProfileScreen() {
                   <span className="text-[10px] font-black text-indigo-600">F</span>
                 </div>
                 <div className="flex-1">
-                  <p className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Father's Name</p>
+                  <p className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Father&apos;s Name</p>
                   <p className="text-sm font-bold text-gray-800">{studentPersonalDetails.fatherName || "Not specified"}</p>
                 </div>
               </div>
@@ -151,7 +185,7 @@ export default function ProfileScreen() {
                   <span className="text-[10px] font-black text-rose-600">M</span>
                 </div>
                 <div className="flex-1">
-                  <p className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Mother's Name</p>
+                  <p className="text-[9px] font-black uppercase text-gray-400 tracking-wider">Mother&apos;s Name</p>
                   <p className="text-sm font-bold text-gray-800">{studentPersonalDetails.motherName || "Not specified"}</p>
                 </div>
               </div>
@@ -204,7 +238,6 @@ export default function ProfileScreen() {
             } else if (item.label === "Account Deletion") {
               router.push("/delete-account");
             }
-            // Add other menu item handlers here as needed
           };
 
           return (

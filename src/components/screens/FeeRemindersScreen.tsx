@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Bell, Calendar, IndianRupee, X } from "lucide-react";
+import { Bell, Calendar, IndianRupee, Mic, FileText, X } from "lucide-react";
 import { useApp, NotificationItem } from "@/context/AppContext";
+import VoiceMessagePlayer from "@/components/ui/VoiceMessagePlayer";
+import FileAttachmentPreview from "@/components/ui/FileAttachmentPreview";
+import { formatAudioDuration } from "@/lib/cloudinary";
 
 export default function FeeRemindersScreen() {
   const { user, students, notifications } = useApp();
@@ -64,6 +67,21 @@ export default function FeeRemindersScreen() {
                       Due {n.dueDate}
                     </span>
                   )}
+                  {n.attachmentType === "audio" && n.attachmentUrl && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-indigo-600">
+                      <Mic className="w-3 h-3" />
+                      Voice
+                      {n.audioDurationSec != null
+                        ? ` · ${formatAudioDuration(n.audioDurationSec)}`
+                        : ""}
+                    </span>
+                  )}
+                  {n.attachmentType === "pdf" && n.attachmentUrl && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-rose-600">
+                      <FileText className="w-3 h-3" />
+                      PDF
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -91,6 +109,24 @@ export default function FeeRemindersScreen() {
 
             <p className="text-sm font-black text-gray-900">{selected.title}</p>
             <p className="text-sm text-gray-600 font-medium mt-3 leading-relaxed whitespace-pre-wrap">{selected.message}</p>
+
+            {selected.attachmentType === "audio" && selected.attachmentUrl && (
+              <div className="mt-4">
+                <VoiceMessagePlayer
+                  url={selected.attachmentUrl}
+                  durationSec={selected.audioDurationSec}
+                />
+              </div>
+            )}
+            {selected.attachmentType === "pdf" && selected.attachmentUrl && (
+              <div className="mt-4">
+                <FileAttachmentPreview
+                  url={selected.attachmentUrl}
+                  type="pdf"
+                  title={selected.title}
+                />
+              </div>
+            )}
 
             {(selected.feeAmount != null || selected.dueDate || selected.paymentNote) && (
               <div className="mt-5 bg-gray-50 rounded-[24px] p-4 space-y-3">
@@ -120,4 +156,3 @@ export default function FeeRemindersScreen() {
     </div>
   );
 }
-

@@ -12,6 +12,11 @@ import {
   isCloudinaryConfigured,
   uploadToCloudinary,
 } from "@/lib/cloudinary";
+import VoiceRecorderControl, {
+  type PendingVoiceAttachment,
+} from "@/components/ui/VoiceRecorderControl";
+import PdfAttachControl from "@/components/ui/PdfAttachControl";
+import type { AttachmentType } from "@/context/AppContext";
 
 type AudienceFilter = "teachers" | "parents" | "both";
 
@@ -32,22 +37,31 @@ export default function AdminAnnouncementsScreen() {
   });
   const [circFile, setCircFile] = useState<File | null>(null);
   const [circUploading, setCircUploading] = useState(false);
+  const [pendingCircVoice, setPendingCircVoice] = useState<PendingVoiceAttachment | null>(null);
+  const [pendingNotifVoice, setPendingNotifVoice] = useState<PendingVoiceAttachment | null>(null);
+  const [notifPdf, setNotifPdf] = useState<File | null>(null);
   const [nData, setNData] = useState({
     title: "", message: "",
     type: "general" as "fee" | "general" | "instruction",
     targetType: "class" as "student" | "class",
     targetId: "",
   });
+  const [notifUploading, setNotifUploading] = useState(false);
 
   const portalTarget = useMemo(
     () => (typeof document !== "undefined" ? document.body : null),
     []
   );
 
-  const handleSendCircular = async () => {
-    if (!circData.title?.trim() || !circData.description?.trim()) {
-      showAlert("Missing Info", "Title and description are required.", "error");
-      return;
+  const publishCircular = async (voice?: PendingVoiceAttachment | null) => {
+    const voiceAtt = voice ?? pendingCircVoice;
+    if (!circData.title?.trim()) {
+      showAlert("Missing Info", "Title is required.", "error");
+      return false;
+    }
+    if (!circData.description?.trim() && !voiceAtt) {
+      showAlert("Missing Info", "Description or a voice message is required.", "error");
+      return false;
     }
     if (circFile && !isCloudinaryConfigured()) {
       showAlert(
@@ -55,20 +69,25 @@ export default function AdminAnnouncementsScreen() {
         "Add NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME and NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET to upload files.",
         "error"
       );
-      return;
+      return false;
     }
 
     setCircUploading(true);
     try {
       let attachmentUrl: string | undefined;
-      let attachmentType: "image" | "pdf" | undefined;
-      if (circFile) {
+      let attachmentType: AttachmentType | undefined;
+      let audioDurationSec: number | undefined;
+      if (voiceAtt) {
+        attachmentUrl = voiceAtt.attachmentUrl;
+        attachmentType = "audio";
+        audioDurationSec = voiceAtt.audioDurationSec;
+      } else if (circFile) {
         const up = await uploadToCloudinary(circFile);
         attachmentUrl = up.secureUrl;
         attachmentType = attachmentTypeFromFile(circFile);
       }
 
-      const body = circData.description.trim();
+      const body = circData.description.trim() || "[Voice message]";
       await sendCircular({
         title: circData.title.trim(),
         description: body,
@@ -76,27 +95,79 @@ export default function AdminAnnouncementsScreen() {
         targetAudience: circData.targetAudience,
         attachmentUrl,
         attachmentType,
+        audioDurationSec,
       });
       setCircData({ title: "", description: "", targetAudience: "both" });
       setCircFile(null);
+      setPendingCircVoice(null);
       setShowAddCircular(false);
+      return true;
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Upload failed.";
       showAlert("Circular failed", msg, "error");
+      return false;
     } finally {
       setCircUploading(false);
     }
   };
 
-  const handleSendNotif = async () => {
-    if (!nData.title || !nData.message || !nData.targetId) {
-      showAlert("Missing Info", "Fill in all required fields.", "error");
-      return;
+  const handleSendCircular = async () => {
+    await publishCircular();
+  };
+
+  const publishNotification = async (voice?: PendingVoiceAttachment | null) => {
+    const voiceAtt = voice ?? pendingNotifVoice;
+    if (!nData.title.trim() || !nData.targetId) {
+      showAlert("Missing Info", "Title and recipient are required.", "error");
+      return false;
     }
-    await sendNotification(nData);
-    showAlert("Sent!", "Notification delivered.", "success");
-    setNData({ title: "", message: "", type: "general", targetType: "class", targetId: "" });
-    setShowSendNotif(false);
+    if (!nData.message.trim() && !voiceAtt && !notifPdf) {
+      showAlert("Missing Info", "Message, voice, or PDF is required.", "error");
+      return false;
+    }
+    if (notifPdf && !isCloudinaryConfigured()) {
+      showAlert("Upload not configured", "Add Cloudinary env vars to attach PDFs.", "error");
+      return false;
+    }
+
+    setNotifUploading(true);
+    try {
+      let attachmentUrl: string | undefined;
+      let attachmentType: AttachmentType | undefined;
+      let audioDurationSec: number | undefined;
+      if (voiceAtt) {
+        attachmentUrl = voiceAtt.attachmentUrl;
+        attachmentType = "audio";
+        audioDurationSec = voiceAtt.audioDurationSec;
+      } else if (notifPdf) {
+        const up = await uploadToCloudinary(notifPdf);
+        attachmentUrl = up.secureUrl;
+        attachmentType = "pdf";
+      }
+
+      await sendNotification({
+        ...nData,
+        message: nData.message.trim() || (voiceAtt ? "[Voice message]" : "[PDF attachment]"),
+        attachmentUrl,
+        attachmentType,
+        audioDurationSec,
+      });
+      showAlert("Sent!", "Notification delivered.", "success");
+      setNData({ title: "", message: "", type: "general", targetType: "class", targetId: "" });
+      setPendingNotifVoice(null);
+      setNotifPdf(null);
+      setShowSendNotif(false);
+      return true;
+    } catch (e: unknown) {
+      showAlert("Failed", e instanceof Error ? e.message : "Could not send.", "error");
+      return false;
+    } finally {
+      setNotifUploading(false);
+    }
+  };
+
+  const handleSendNotif = async () => {
+    await publishNotification();
   };
 
   const audienceColor = (a: string) =>
@@ -202,13 +273,20 @@ export default function AdminAnnouncementsScreen() {
         <BottomSheet title="Post Circular" onClose={() => !circUploading && setShowAddCircular(false)}>
           <div className="space-y-3">
             <Field placeholder="Title *" value={circData.title} onChange={v => setCircData(p => ({ ...p, title: v }))} />
-            <textarea
-              placeholder="Description *"
-              value={circData.description}
-              onChange={e => setCircData(p => ({ ...p, description: e.target.value }))}
-              rows={4}
-              className="w-full bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-200 resize-none"
-            />
+            <div className="flex items-end gap-2">
+              <textarea
+                placeholder="Description *"
+                value={circData.description}
+                onChange={e => setCircData(p => ({ ...p, description: e.target.value }))}
+                rows={4}
+                className="min-w-0 flex-1 bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-200 resize-none"
+              />
+              <VoiceRecorderControl
+                disabled={circUploading}
+                onPendingChange={setPendingCircVoice}
+                onError={(msg) => showAlert("Voice message", msg, "error")}
+              />
+            </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Attachment (optional)</p>
               <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-4 transition-colors hover:border-indigo-200">
@@ -216,14 +294,22 @@ export default function AdminAnnouncementsScreen() {
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-black text-gray-900">Image or PDF</p>
                   <p className="truncate text-[11px] font-medium text-gray-400">
-                    {circFile ? circFile.name : "Tap to choose · uploads to Cloudinary"}
+                    {pendingCircVoice
+                      ? `Voice · ${pendingCircVoice.audioDurationSec}s`
+                      : circFile
+                        ? circFile.name
+                        : "Tap to choose · uploads to Cloudinary"}
                   </p>
                 </div>
                 <input
                   type="file"
                   accept="image/*,application/pdf"
                   className="hidden"
-                  onChange={(e) => setCircFile(e.target.files?.[0] ?? null)}
+                  disabled={Boolean(pendingCircVoice)}
+                  onChange={(e) => {
+                    setCircFile(e.target.files?.[0] ?? null);
+                    setPendingCircVoice(null);
+                  }}
                 />
               </label>
             </div>
@@ -261,13 +347,32 @@ export default function AdminAnnouncementsScreen() {
         <BottomSheet title="Send Notification" onClose={() => setShowSendNotif(false)}>
           <div className="space-y-3">
             <Field placeholder="Title *" value={nData.title} onChange={v => setNData(p => ({ ...p, title: v }))} />
-            <textarea
-              placeholder="Message *"
-              value={nData.message}
-              onChange={e => setNData(p => ({ ...p, message: e.target.value }))}
-              rows={3}
-              className="w-full bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-200 resize-none"
-            />
+            <div className="flex items-end gap-2">
+              <textarea
+                placeholder="Message *"
+                value={nData.message}
+                onChange={e => setNData(p => ({ ...p, message: e.target.value }))}
+                rows={3}
+                className="min-w-0 flex-1 bg-gray-50 rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-200 resize-none"
+              />
+              <VoiceRecorderControl
+                disabled={notifUploading}
+                onPendingChange={(v) => {
+                  setPendingNotifVoice(v);
+                  if (v) setNotifPdf(null);
+                }}
+                onError={(msg) => showAlert("Voice message", msg, "error")}
+              />
+              <PdfAttachControl
+                file={notifPdf}
+                disabled={notifUploading}
+                blockedByVoice={Boolean(pendingNotifVoice)}
+                onChange={(f) => {
+                  setNotifPdf(f);
+                  if (f) setPendingNotifVoice(null);
+                }}
+              />
+            </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Send to</p>
               <div className="flex gap-2 mb-3">
@@ -310,7 +415,12 @@ export default function AdminAnnouncementsScreen() {
               )}
             </div>
           </div>
-          <ActionButton label="Send Notification" onClick={handleSendNotif} />
+          <ActionButton
+            label={notifUploading ? "Sending…" : "Send Notification"}
+            onClick={handleSendNotif}
+            disabled={notifUploading}
+            loading={notifUploading}
+          />
         </BottomSheet>,
         portalTarget
       )}
