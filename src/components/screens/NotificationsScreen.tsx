@@ -84,6 +84,12 @@ export default function NotificationsScreen() {
                           : ""}
                       </span>
                     )}
+                    {n.attachmentType === "image" && n.attachmentUrl && (
+                      <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                        <FileText className="h-3 w-3" />
+                        Image
+                      </span>
+                    )}
                     {n.attachmentType === "pdf" && n.attachmentUrl && (
                       <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-rose-500">
                         <FileText className="h-3 w-3" />
@@ -126,6 +132,15 @@ export default function NotificationsScreen() {
                 <VoiceMessagePlayer
                   url={selectedNotification.attachmentUrl}
                   durationSec={selectedNotification.audioDurationSec}
+                />
+              </div>
+            )}
+            {selectedNotification.attachmentType === "image" && selectedNotification.attachmentUrl && (
+              <div className="mt-4">
+                <FileAttachmentPreview
+                  url={selectedNotification.attachmentUrl}
+                  type="image"
+                  title={selectedNotification.title}
                 />
               </div>
             )}

@@ -153,12 +153,14 @@ export default function ProfileScreen() {
 
           <div className="mb-5 flex items-center gap-4">
             <ProfilePhotoUpload
-              photoUrl={currentStudent.photoUrl}
+              photoUrl={students.find(s => s.id === currentStudent?.id)?.photoUrl || currentStudent?.photoUrl}
               name={currentStudent.name}
               size="md"
               onError={(msg) => showAlert("Photo", msg, "error")}
               onUploaded={async (url) => {
+                console.log("ProfileScreen: Student photo uploaded, URL:", url, "for student ID:", currentStudent.id);
                 await updateStudent(currentStudent.id, { photoUrl: url });
+                console.log("ProfileScreen: Student updated, photoUrl in students array:", students.find(s => s.id === currentStudent.id)?.photoUrl);
                 showAlert("Success", "Student photo updated", "success");
               }}
             />

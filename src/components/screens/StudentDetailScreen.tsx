@@ -14,15 +14,15 @@ import ProfilePhotoUpload from "@/components/ui/ProfilePhotoUpload";
 import { isCloudinaryConfigured, uploadToCloudinary } from "@/lib/cloudinary";
 
 export default function StudentDetailScreen() {
-  const { 
-    selectedStudent, 
-    setSelectedStudent, 
-    setActiveTab, 
+  const {
+    selectedStudent,
+    setSelectedStudent,
+    setActiveTab,
     studentDetailReturnTab,
     setStudentDetailReturnTab,
-    studentDetails, 
-    remarks, 
-    sendRemark, 
+    studentDetails,
+    remarks,
+    sendRemark,
     getStudentRemarks,
     classes,
     usersList,
@@ -32,6 +32,7 @@ export default function StudentDetailScreen() {
     updateStudentPersonalDetails,
     addStudent,
     updateStudent,
+    students,
   } = useApp();
 
   const [showAddRemark, setShowAddRemark] = useState(false);
@@ -404,7 +405,7 @@ export default function StudentDetailScreen() {
           <div className="bg-white rounded-[32px] p-6 mb-6 shadow-sm border border-gray-100">
             <div className="flex items-center gap-4 mb-6">
               <ProfilePhotoUpload
-                photoUrl={selectedStudent.photoUrl}
+                photoUrl={students.find(s => s.id === selectedStudent?.id)?.photoUrl || selectedStudent?.photoUrl}
                 name={selectedStudent.name}
                 size="md"
                 onError={(msg) => showAlert("Photo", msg, "error")}

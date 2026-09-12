@@ -185,16 +185,16 @@ export default function HomeScreen() {
         </div>
         {currentStudent && (
           <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-indigo-100 shadow-sm shrink-0">
-            <img 
-              key={currentStudent.photoUrl || "default"}
-              src={currentStudent.photoUrl || "/images/default-profile.svg"} 
-              alt={currentStudent.name} 
+            <img
+              key={`student-photo-${currentStudent.id}-${currentStudent.photoUrl || 'default'}`}
+              src={currentStudent.photoUrl || "/images/default-profile.svg"}
+              alt={currentStudent.name}
               className="w-full h-full object-cover"
+              onLoad={() => console.log("HomeScreen: Image loaded successfully, URL:", currentStudent.photoUrl)}
               onError={(e) => {
-                const target = e.currentTarget;
-                if (target.src !== window.location.origin + "/images/default-profile.svg") {
-                  target.src = "/images/default-profile.svg";
-                }
+                console.error("HomeScreen: Image failed to load, URL:", currentStudent.photoUrl, "Error:", e);
+                e.currentTarget.src = "/images/default-profile.svg";
+                e.currentTarget.onerror = null;
               }}
             />
           </div>

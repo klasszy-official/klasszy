@@ -1037,9 +1037,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateStudent = async (id: string, data: Partial<Student>) => {
+    console.log("AppContext: updateStudent called for ID:", id, "data:", data);
     await updateDoc(doc(db, "students", id), data);
+    console.log("AppContext: Database updated for student ID:", id);
     // Optimistically reflect the change in local state immediately (onSnapshot will confirm)
-    setStudents((prev) => prev.map((s) => (s.id === id ? { ...s, ...data } : s)));
+    setStudents((prev) => {
+      const updated = prev.map((s) => (s.id === id ? { ...s, ...data } : s));
+      console.log("AppContext: Local students array updated, new photoUrl for student", id, ":", updated.find(s => s.id === id)?.photoUrl);
+      return updated;
+    });
   };
 
 
