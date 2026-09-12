@@ -4,6 +4,7 @@ import React from "react";
 import { Users, Megaphone, Activity, School, ShieldCheck, CalendarCheck } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { isNavItemEnabled } from "@/lib/feature-registry";
+import { appConfig } from "@/configs/appConfig";
 
 export default function AdminDashboardScreen() {
   const { user, students, classes, usersList, leaveApplications, circulars, setActiveTab, school } = useApp();
@@ -68,6 +69,17 @@ export default function AdminDashboardScreen() {
 
   return (
     <div className="pb-36 px-5 pt-6 animate-fade-slide-up">
+      {/* School Image Configured Display */}
+      {appConfig.schoolImage && (
+        <div className="mb-8 rounded-[32px] overflow-hidden shadow-sm border border-gray-100 h-48 w-full relative group">
+          <img 
+            src={appConfig.schoolImage} 
+            alt="School" 
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+          />
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-8">
         <p className="text-sm text-gray-400 font-medium">School Panel</p>

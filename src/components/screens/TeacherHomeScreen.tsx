@@ -4,6 +4,7 @@ import React from "react";
 import { BookOpen, Bell, Activity, CalendarCheck } from "lucide-react";
 import { useApp, UserProfile } from "@/context/AppContext";
 import { isNavItemEnabled } from "@/lib/feature-registry";
+import { appConfig } from "@/configs/appConfig";
 
 export default function TeacherHomeScreen() {
   const { user, classes, circulars, leaveApplications, setActiveTab, school } = useApp();
@@ -65,6 +66,17 @@ export default function TeacherHomeScreen() {
 
   return (
     <div className="pb-36 px-5 pt-6 animate-fade-slide-up">
+      {/* School Image Configured Display */}
+      {appConfig.schoolImage && (
+        <div className="mb-8 rounded-[32px] overflow-hidden shadow-sm border border-gray-100 h-48 w-full relative group">
+          <img 
+            src={appConfig.schoolImage} 
+            alt="School" 
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+          />
+        </div>
+      )}
+
       {/* Greeting */}
       <div className="mb-8">
         <p className="text-sm text-gray-400 font-medium">Teacher Dashboard</p>

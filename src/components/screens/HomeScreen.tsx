@@ -5,6 +5,7 @@ import { Calendar, FileText, Bell, MessageSquare, Send, BellRing, CalendarClock,
 import { useApp } from "@/context/AppContext";
 import { isNavItemEnabled } from "@/lib/feature-registry";
 import { computeStudentAttendanceStats } from "@/lib/attendance-utils";
+import { appConfig } from "@/configs/appConfig";
 
 export default function HomeScreen() {
   const {
@@ -155,6 +156,17 @@ export default function HomeScreen() {
 
   return (
     <div className="pb-36 px-5 pt-6 animate-fade-slide-up">
+      {/* School Image Configured Display */}
+      {appConfig.schoolImage && (
+        <div className="mb-8 rounded-[32px] overflow-hidden shadow-sm border border-gray-100 h-48 w-full relative group">
+          <img 
+            src={appConfig.schoolImage} 
+            alt="School" 
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+          />
+        </div>
+      )}
+
       {/* Greeting */}
       <div className="mb-8 flex items-center justify-between">
         <div>
@@ -174,12 +186,20 @@ export default function HomeScreen() {
         {currentStudent && (
           <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-indigo-100 shadow-sm shrink-0">
             <img 
+              key={currentStudent.photoUrl || "default"}
               src={currentStudent.photoUrl || "/images/default-profile.svg"} 
               alt={currentStudent.name} 
               className="w-full h-full object-cover"
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (target.src !== window.location.origin + "/images/default-profile.svg") {
+                  target.src = "/images/default-profile.svg";
+                }
+              }}
             />
           </div>
         )}
+
       </div>
 
       {/* Section label */}

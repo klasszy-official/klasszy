@@ -59,8 +59,8 @@ export default function AdminAnnouncementsScreen() {
       showAlert("Missing Info", "Title is required.", "error");
       return false;
     }
-    if (!circData.description?.trim() && !voiceAtt) {
-      showAlert("Missing Info", "Description or a voice message is required.", "error");
+    if (!circData.description?.trim() && !voiceAtt && !circFile) {
+      showAlert("Missing Info", "Description, voice, or file is required.", "error");
       return false;
     }
     if (circFile && !isCloudinaryConfigured()) {
@@ -240,6 +240,23 @@ export default function AdminAnnouncementsScreen() {
                   </div>
                   <h4 className="text-sm font-black text-gray-900 truncate">{c.title}</h4>
                   <p className="text-xs text-gray-400 font-medium line-clamp-1 mt-0.5">{c.description || c.content}</p>
+                  <div className="flex gap-2 mt-1">
+                    {c.attachmentType === "audio" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                        Voice message
+                      </span>
+                    )}
+                    {c.attachmentType === "image" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                        Image attached
+                      </span>
+                    )}
+                    {c.attachmentType === "pdf" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                        Document attached
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <button
                   onClick={e => {

@@ -1038,7 +1038,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateStudent = async (id: string, data: Partial<Student>) => {
     await updateDoc(doc(db, "students", id), data);
+    // Optimistically reflect the change in local state immediately (onSnapshot will confirm)
+    setStudents((prev) => prev.map((s) => (s.id === id ? { ...s, ...data } : s)));
   };
+
 
   const deleteStudent = async (id: string) => {
     await deleteDoc(doc(db, "students", id));
@@ -1094,8 +1097,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const sendCircular = async (data: Omit<Circular, "id" | "schoolId" | "createdBy" | "createdAt" | "uploadedBy">) => {
     if (!school || !user) return;
+    
+    const cleanData = Object.fromEntries(Object.entries(data).filter(([_, v]) => v !== undefined));
+
     await addDoc(collection(db, "circulars"), {
-      ...data,
+      ...cleanData,
       schoolId: school.id,
       createdBy: user.id,
       uploadedBy: user.id,
@@ -1106,16 +1112,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const upsertClassTimetable = async (classId: string, data: { attachmentUrl: string; attachmentType: "image" | "pdf" }) => {
     if (!school || !user) return;
+    
+    const docData: any = {
+      schoolId: school.id,
+      classId,
+      uploadedBy: user.id,
+      updatedAt: Timestamp.now(),
+    };
+    if (data.attachmentUrl !== undefined) docData.attachmentUrl = data.attachmentUrl;
+    if (data.attachmentType !== undefined) docData.attachmentType = data.attachmentType;
+
     await setDoc(
       doc(db, "timetables", classId),
-      {
-        schoolId: school.id,
-        classId,
-        attachmentUrl: data.attachmentUrl,
-        attachmentType: data.attachmentType,
-        uploadedBy: user.id,
-        updatedAt: Timestamp.now(),
-      },
+      docData,
       { merge: true }
     );
     toast.success("Timetable updated for this class.", "Timetable saved");
@@ -1134,16 +1143,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const createExam = async (data: { name: string; fromDate: string; toDate: string; attachmentUrl?: string; attachmentType?: "image" | "pdf" }) => {
     if (!school || !user) return;
     if (!data.name.trim() || !data.fromDate || !data.toDate) return;
-    await addDoc(collection(db, "exams"), {
+    
+    const docData: any = {
       schoolId: school.id,
       name: data.name.trim(),
       fromDate: data.fromDate,
       toDate: data.toDate,
-      attachmentUrl: data.attachmentUrl,
-      attachmentType: data.attachmentType,
       createdBy: user.id,
       createdAt: Timestamp.now(),
-    });
+    };
+    if (data.attachmentUrl !== undefined) docData.attachmentUrl = data.attachmentUrl;
+    if (data.attachmentType !== undefined) docData.attachmentType = data.attachmentType;
+
+    await addDoc(collection(db, "exams"), docData);
     toast.success("Exam published.", "Exam created");
   };
 
@@ -1195,22 +1207,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ? "[PDF attachment]"
           : "[Attachment]";
 
-    await addDoc(collection(db, "remarks"), {
+    const docData: any = {
       schoolId: school.id,
       studentId,
       teacherId: user.id,
       teacherName: user.name,
       message: trimmed || fallback,
       type,
-      ...(attachment?.attachmentUrl
-        ? {
-            attachmentUrl: attachment.attachmentUrl,
-            attachmentType: attachment.attachmentType,
-            audioDurationSec: attachment.audioDurationSec,
-          }
-        : {}),
       createdAt: Timestamp.now()
-    });
+    };
+
+    if (attachment?.attachmentUrl !== undefined) docData.attachmentUrl = attachment.attachmentUrl;
+    if (attachment?.attachmentType !== undefined) docData.attachmentType = attachment.attachmentType;
+    if (attachment?.audioDurationSec !== undefined) docData.audioDurationSec = attachment.audioDurationSec;
+
+    await addDoc(collection(db, "remarks"), docData);
   };
 
   const getStudentRemarks = (studentId: string) => {
@@ -1306,8 +1317,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     audioDurationSec?: number;
   }) => {
     if (!school || !user) return;
+    
+    const cleanData = Object.fromEntries(Object.entries(data).filter(([_, v]) => v !== undefined));
+
     await addDoc(collection(db, "notifications"), {
-      ...data,
+      ...cleanData,
       schoolId: school.id,
       targetType: data.targetType,
       targetId: data.targetId,

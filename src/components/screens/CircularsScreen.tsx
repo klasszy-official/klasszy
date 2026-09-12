@@ -70,8 +70,8 @@ export default function CircularsScreen() {
       showAlert("Missing Info", "Title is required.", "error");
       return false;
     }
-    if (!circData.description?.trim() && !voiceAtt) {
-      showAlert("Missing Info", "Description or a voice message is required.", "error");
+    if (!circData.description?.trim() && !voiceAtt && !circFile) {
+      showAlert("Missing Info", "Description, voice, or file is required.", "error");
       return false;
     }
     if (circFile && !isCloudinaryConfigured()) {
@@ -204,11 +204,23 @@ export default function CircularsScreen() {
               </div>
               <h4 className="text-[15px] font-black text-gray-900 mt-2 leading-tight">{c.title}</h4>
               <p className="text-xs text-gray-400 font-medium line-clamp-2 mt-1 leading-relaxed">{c.description || c.content}</p>
-              {c.attachmentType === "audio" && (
-                <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
-                  Voice message
-                </span>
-              )}
+              <div className="flex gap-2 mt-2">
+                {c.attachmentType === "audio" && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                    Voice message
+                  </span>
+                )}
+                {c.attachmentType === "image" && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                    Image attached
+                  </span>
+                )}
+                {c.attachmentType === "pdf" && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-500">
+                    Document attached
+                  </span>
+                )}
+              </div>
               
               <div className="flex items-center gap-2 mt-4 text-indigo-500">
                 <BookOpen className="w-3 h-3" />

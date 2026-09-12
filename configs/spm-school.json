@@ -5,6 +5,7 @@
     "schoolCode": "SCH003",
     "themeColor": "#4CAF50",
     "logo": "/images/Klasszy-logo.png",
+    "schoolImage": "/images/school-demo.jpg",
     "features": {
         "attendance": true,
         "homework": true,

@@ -5,10 +5,11 @@ export type AppConfig = {
   schoolCode?: string;
   themeColor: string;
   logo: string;
+  schoolImage?: string;
   features: Record<string, boolean>;
 };
 
-import abc from "../../configs/abc-school.json";
+import schoolConfig from "../../configs/spm-school.json";
 
 function parseFromEnv(): AppConfig | null {
   const raw = process.env.NEXT_PUBLIC_APP_CONFIG;
@@ -28,7 +29,7 @@ export const isMobileApp =
 
 // For web, don't use default school config to allow school selection
 // For mobile app, use the configured school
-export const appConfig: AppConfig = parseFromEnv() ?? (isMobileApp ? (abc as AppConfig) : {
-  ...abc,
+export const appConfig: AppConfig = parseFromEnv() ?? (isMobileApp ? (schoolConfig as AppConfig) : {
+  ...schoolConfig,
   schoolCode: undefined // Remove school code for web to enable school selection
 });
